@@ -1,0 +1,847 @@
+{
+  "name": "pal",
+  "displayName": "PAL",
+  "icon": "media/pal-icon.png",
+  "description": "PAL for VS Code: stages bright or dim as the code honours them, hovers, navigation between PAL and code, the worklist by whose turn it is, every intent by file with what it serves and what serves it, the notes sessions left in the code, security first, what bears on the line under the cursor (PAL Here), code lenses above markers and rules, survey views beside the code (Open View…), an Outline for PAL files, marks on files waiting for you and a status bar item, from pal-cli lsp serve.",
+  "version": "0.0.0",
+  "publisher": "pal-lang",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "vscode": "^1.100.0",
+    "node": ">=24"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "workspaceContains:**/pal.toml"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "pal",
+        "aliases": [
+          "PAL"
+        ],
+        "extensions": [
+          ".pal"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "pal",
+        "scopeName": "source.pal",
+        "path": "./syntaxes/pal.tmLanguage.json"
+      },
+      {
+        "scopeName": "pal.markers.injection",
+        "path": "./syntaxes/pal-markers.injection.json",
+        "injectTo": [
+          "source.python",
+          "source.ts",
+          "source.tsx",
+          "source.js",
+          "source.js.jsx",
+          "source.vue",
+          "text.html.vue"
+        ]
+      }
+    ],
+    "colors": [
+      {
+        "id": "pal.slug.intent",
+        "description": "An intent's name in PAL (`!! [name]`) and in a `pal-intent:` marker, when the code holds it.",
+        "defaults": {
+          "dark": "#4FC1FF",
+          "light": "#0070C1",
+          "highContrast": "#4FC1FF",
+          "highContrastLight": "#0070C1"
+        }
+      },
+      {
+        "id": "pal.slug.intentMissing",
+        "description": "An intent's name with no marker in code yet, or a marker naming no intent.",
+        "defaults": {
+          "dark": "#E2A03F",
+          "light": "#B26A00",
+          "highContrast": "#E2A03F",
+          "highContrastLight": "#B26A00"
+        }
+      },
+      {
+        "id": "pal.slug.serves",
+        "description": "The name of an intent another one serves (`^^ [name]`).",
+        "defaults": {
+          "dark": "#C586C0",
+          "light": "#AF00DB",
+          "highContrast": "#C586C0",
+          "highContrastLight": "#AF00DB"
+        }
+      },
+      {
+        "id": "pal.slug.servesMissing",
+        "description": "A served name no intent has.",
+        "defaults": {
+          "dark": "#F14C4C",
+          "light": "#CD3131",
+          "highContrast": "#F14C4C",
+          "highContrastLight": "#CD3131"
+        }
+      },
+      {
+        "id": "pal.slug.case",
+        "description": "A proof case's name (`?? [name]`, `pal-proof: intent/name`) with a tagged test.",
+        "defaults": {
+          "dark": "#4EC9B0",
+          "light": "#167E6C",
+          "highContrast": "#4EC9B0",
+          "highContrastLight": "#167E6C"
+        }
+      },
+      {
+        "id": "pal.slug.caseMissing",
+        "description": "A proof case's name with no tagged test yet, or a tag naming no case.",
+        "defaults": {
+          "dark": "#DCDC6A",
+          "light": "#7A6400",
+          "highContrast": "#DCDC6A",
+          "highContrastLight": "#7A6400"
+        }
+      }
+    ],
+    "semanticTokenTypes": [
+      {
+        "id": "anchor",
+        "superType": "label",
+        "description": "An anchor a PAL stage names (&name)."
+      }
+    ],
+    "semanticTokenModifiers": [
+      {
+        "id": "implemented",
+        "description": "A stage the code honours."
+      },
+      {
+        "id": "pending",
+        "description": "A mapped stage the code does not honour yet."
+      },
+      {
+        "id": "declared",
+        "description": "A reference PAL declares and no code defines yet."
+      },
+      {
+        "id": "unresolved",
+        "description": "A reference that resolves to nothing."
+      },
+      {
+        "id": "mapped",
+        "description": "A reference that resolves to code."
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "pal",
+        "scopes": {
+          "anchor": [
+            "entity.name.tag.anchor.pal"
+          ]
+        }
+      }
+    ],
+    "configuration": {
+      "title": "PAL",
+      "properties": {
+        "pal.cliPath": {
+          "type": "string",
+          "default": "pal-cli",
+          "markdownDescription": "Path to the `pal-cli` executable. With the default, the workspace's `node_modules/.bin/pal-cli` is used when it exists, else `pal-cli` on the `PATH`."
+        },
+        "pal.slugColors": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Colour the names in PAL files and in `pal-intent:` / `pal-proof:` comments by what they are (an intent, an intent it serves, a proof case), and differently, with a dotted underline, while the project does not hold what the name promises yet (no marker, no such intent, no tagged test). The colours are `pal.slug.*` under `workbench.colorCustomizations`."
+        },
+        "pal.intents.openSections": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "In the Decisions view, while it follows the cursor: show the **Serves** and **Served by** sections open, with their files open. Off (the default), they start collapsed and you open the one you want."
+        },
+        "pal.codeLens": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show a line above each `pal-intent:` marker and `pal-proof:` tag (its rule's words, tests and state) and above each rule in a PAL file (where it is marked)."
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "pal",
+          "title": "PAL",
+          "icon": "media/pal.svg"
+        }
+      ]
+    },
+    "views": {
+      "pal": [
+        {
+          "id": "pal.worklist",
+          "name": "Worklist",
+          "initialSize": 4
+        },
+        {
+          "id": "pal.decisions",
+          "name": "Decisions",
+          "initialSize": 3
+        },
+        {
+          "id": "pal.notes",
+          "name": "Notes",
+          "initialSize": 2
+        }
+      ],
+      "explorer": [
+        {
+          "id": "pal.here",
+          "name": "PAL Here",
+          "when": "pal.status == ok",
+          "visibility": "collapsed"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "pal.worklist",
+        "when": "pal.status == ok",
+        "contents": "Nothing to do: the saved code honours PAL.\n[Refresh Worklist](command:pal.worklist.refresh)"
+      },
+      {
+        "view": "pal.worklist",
+        "when": "pal.status == failed",
+        "contents": "PAL server not running, or it could not read this project.\n[Show output](command:pal.showOutput)\n[Refresh Worklist](command:pal.worklist.refresh)"
+      },
+      {
+        "view": "pal.worklist",
+        "when": "pal.status == mismatch && pal.mismatch == extension-older",
+        "contents": "pal-cli is newer than this PAL extension, so nothing is shown. Install the extension from the same build.\n[Show output](command:pal.showOutput)"
+      },
+      {
+        "view": "pal.worklist",
+        "when": "pal.status == mismatch && pal.mismatch != extension-older",
+        "contents": "This PAL extension is newer than the pal-cli it started, so nothing is shown. Update pal-cli, or set pal.cliPath. The PAL output names the pal-cli it started.\n[Show output](command:pal.showOutput)"
+      },
+      {
+        "view": "pal.worklist",
+        "when": "!pal.status",
+        "contents": "Starting PAL..."
+      },
+      {
+        "view": "pal.decisions",
+        "when": "pal.status == ok",
+        "contents": "No rule is written in this project's PAL yet.\n[Refresh Decisions](command:pal.decisions.refresh)"
+      },
+      {
+        "view": "pal.decisions",
+        "when": "pal.status == failed",
+        "contents": "PAL server not running, or it could not read this project.\n[Show output](command:pal.showOutput)\n[Refresh Decisions](command:pal.decisions.refresh)"
+      },
+      {
+        "view": "pal.decisions",
+        "when": "pal.status == mismatch && pal.mismatch == extension-older",
+        "contents": "pal-cli is newer than this PAL extension, so nothing is shown. Install the extension from the same build.\n[Show output](command:pal.showOutput)"
+      },
+      {
+        "view": "pal.decisions",
+        "when": "pal.status == mismatch && pal.mismatch != extension-older",
+        "contents": "This PAL extension is newer than the pal-cli it started, so nothing is shown. Update pal-cli, or set pal.cliPath. The PAL output names the pal-cli it started.\n[Show output](command:pal.showOutput)"
+      },
+      {
+        "view": "pal.decisions",
+        "when": "!pal.status",
+        "contents": "Starting PAL..."
+      },
+      {
+        "view": "pal.notes",
+        "when": "pal.status == ok",
+        "contents": "No notes yet. A session leaves one with a pal-note: comment.\n[Refresh Notes](command:pal.notes.refresh)"
+      },
+      {
+        "view": "pal.notes",
+        "when": "pal.status == failed",
+        "contents": "PAL server not running, or it could not read this project.\n[Show output](command:pal.showOutput)\n[Refresh Notes](command:pal.notes.refresh)"
+      },
+      {
+        "view": "pal.notes",
+        "when": "pal.status == mismatch && pal.mismatch == extension-older",
+        "contents": "pal-cli is newer than this PAL extension, so nothing is shown. Install the extension from the same build.\n[Show output](command:pal.showOutput)"
+      },
+      {
+        "view": "pal.notes",
+        "when": "pal.status == mismatch && pal.mismatch != extension-older",
+        "contents": "This PAL extension is newer than the pal-cli it started, so nothing is shown. Update pal-cli, or set pal.cliPath. The PAL output names the pal-cli it started.\n[Show output](command:pal.showOutput)"
+      },
+      {
+        "view": "pal.notes",
+        "when": "!pal.status",
+        "contents": "Starting PAL..."
+      },
+      {
+        "view": "pal.here",
+        "when": "pal.status == ok",
+        "contents": "Put the cursor in a file of this project to see the rules, tests and callers that bear on its line."
+      }
+    ],
+    "commands": [
+      {
+        "command": "pal.worklist.keep",
+        "title": "Record: Still as the Rule Says",
+        "icon": "$(check)"
+      },
+      {
+        "command": "pal.worklist.putBack",
+        "title": "Copy for Agent: Put It Back",
+        "icon": "$(reply)"
+      },
+      {
+        "command": "pal.worklist.approve",
+        "title": "Approve Decision Wording",
+        "icon": "$(check)"
+      },
+      {
+        "command": "pal.runCheck",
+        "title": "Verify Scope",
+        "category": "PAL"
+      },
+      {
+        "command": "pal.draftFromMarkers",
+        "title": "Capture PAL from Markers",
+        "category": "PAL"
+      },
+      {
+        "command": "pal.worklist.groupByCode",
+        "title": "Group by Changed Code",
+        "category": "PAL",
+        "icon": "$(symbol-method)"
+      },
+      {
+        "command": "pal.worklist.groupByRule",
+        "title": "Group by Rule",
+        "category": "PAL",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "pal.worklist.refresh",
+        "title": "Refresh Worklist",
+        "category": "PAL",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "pal.worklist.open",
+        "title": "Open Worklist Item",
+        "category": "PAL"
+      },
+      {
+        "command": "pal.approveDecisions",
+        "title": "Approve Decision Wording",
+        "icon": "$(check)",
+        "category": "PAL"
+      },
+      {
+        "command": "pal.worklist.runNext",
+        "title": "Run Next Step",
+        "icon": "$(play)"
+      },
+      {
+        "command": "pal.worklist.copyForAgent",
+        "title": "Copy for Agent",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "pal.worklist.enter",
+        "title": "Open Worklist Item in the Editor"
+      },
+      {
+        "command": "pal.showOutput",
+        "title": "Show Output",
+        "category": "PAL"
+      },
+      {
+        "command": "pal.showInDecisions",
+        "title": "Show in Decisions",
+        "category": "PAL",
+        "icon": "$(milestone)"
+      },
+      {
+        "command": "pal.decisions.onlyOpen",
+        "title": "Show Only Open Rules",
+        "category": "PAL",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "pal.decisions.showAll",
+        "title": "Show All Rules",
+        "category": "PAL",
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "pal.decisions.followCursor",
+        "title": "Follow the Cursor's Rule",
+        "category": "PAL",
+        "icon": "$(target)"
+      },
+      {
+        "command": "pal.decisions.wholeProject",
+        "title": "Show Whole Project",
+        "category": "PAL",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "pal.decisions.refresh",
+        "title": "Refresh Decisions",
+        "category": "PAL",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "pal.decisions.open",
+        "title": "Open Rule"
+      },
+      {
+        "command": "pal.decisions.reveal",
+        "title": "Show Intent"
+      },
+      {
+        "command": "pal.decisions.showInWorklist",
+        "title": "Show in Worklist"
+      },
+      {
+        "command": "pal.notes.refresh",
+        "title": "Refresh Notes",
+        "category": "PAL",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "pal.notes.open",
+        "title": "Open Note"
+      },
+      {
+        "command": "pal.here.pin",
+        "title": "Stop Following the Cursor",
+        "category": "PAL",
+        "icon": "$(pin)"
+      },
+      {
+        "command": "pal.here.unpin",
+        "title": "Follow the Cursor",
+        "category": "PAL",
+        "icon": "$(pinned)"
+      },
+      {
+        "command": "pal.here.refresh",
+        "title": "Refresh PAL Here",
+        "category": "PAL",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "pal.here.open",
+        "title": "Open"
+      },
+      {
+        "command": "pal.here.showRow",
+        "title": "Show in Worklist"
+      },
+      {
+        "command": "pal.open",
+        "title": "Open PAL and Code"
+      },
+      {
+        "command": "pal.openView",
+        "title": "Open View…",
+        "category": "PAL",
+        "icon": "$(graph)"
+      },
+      {
+        "command": "pal.showFlow",
+        "title": "Show Flow From Here",
+        "category": "PAL"
+      },
+      {
+        "command": "pal.showImpact",
+        "title": "Show Impact Of This",
+        "category": "PAL"
+      },
+      {
+        "command": "pal.showReopens",
+        "title": "Show What Changing It Reopens",
+        "category": "PAL",
+        "icon": "$(references)"
+      },
+      {
+        "command": "pal.worklist.expandAll",
+        "title": "Expand All",
+        "category": "PAL",
+        "icon": "$(expand-all)"
+      },
+      {
+        "command": "pal.worklist.collapseAll",
+        "title": "Collapse All",
+        "category": "PAL",
+        "icon": "$(collapse-all)"
+      },
+      {
+        "command": "pal.decisions.expandAll",
+        "title": "Expand All",
+        "category": "PAL",
+        "icon": "$(expand-all)"
+      },
+      {
+        "command": "pal.decisions.collapseAll",
+        "title": "Collapse All",
+        "category": "PAL",
+        "icon": "$(collapse-all)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "pal.worklist.enter",
+        "key": "enter",
+        "when": "focusedView == pal.worklist && listFocus && !inputFocus"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "pal.worklist.groupByCode",
+          "when": "view == pal.worklist && pal.worklist.grouping != code",
+          "group": "navigation@1"
+        },
+        {
+          "command": "pal.worklist.groupByRule",
+          "when": "view == pal.worklist && pal.worklist.grouping == code",
+          "group": "navigation@1"
+        },
+        {
+          "command": "pal.approveDecisions",
+          "when": "view == pal.worklist",
+          "group": "navigation@2"
+        },
+        {
+          "command": "pal.worklist.refresh",
+          "when": "view == pal.worklist",
+          "group": "navigation"
+        },
+        {
+          "command": "pal.openView",
+          "when": "view == pal.worklist",
+          "group": "navigation@3"
+        },
+        {
+          "command": "pal.decisions.onlyOpen",
+          "when": "view == pal.decisions && !pal.decisions.onlyOpen",
+          "group": "navigation@2"
+        },
+        {
+          "command": "pal.decisions.showAll",
+          "when": "view == pal.decisions && pal.decisions.onlyOpen",
+          "group": "navigation@2"
+        },
+        {
+          "command": "pal.decisions.followCursor",
+          "when": "view == pal.decisions && !pal.decisions.follow",
+          "group": "navigation@3"
+        },
+        {
+          "command": "pal.decisions.wholeProject",
+          "when": "view == pal.decisions && pal.decisions.follow",
+          "group": "navigation@3"
+        },
+        {
+          "command": "pal.decisions.refresh",
+          "when": "view == pal.decisions",
+          "group": "navigation"
+        },
+        {
+          "command": "pal.openView",
+          "when": "view == pal.decisions",
+          "group": "navigation@3"
+        },
+        {
+          "command": "pal.notes.refresh",
+          "when": "view == pal.notes",
+          "group": "navigation"
+        },
+        {
+          "command": "pal.here.pin",
+          "when": "view == pal.here && !pal.here.pinned",
+          "group": "navigation@1"
+        },
+        {
+          "command": "pal.here.unpin",
+          "when": "view == pal.here && pal.here.pinned",
+          "group": "navigation@1"
+        },
+        {
+          "command": "pal.here.refresh",
+          "when": "view == pal.here",
+          "group": "navigation"
+        },
+        {
+          "command": "pal.worklist.expandAll",
+          "when": "view == pal.worklist && pal.worklist.expansion != expanded",
+          "group": "navigation@9"
+        },
+        {
+          "command": "pal.worklist.collapseAll",
+          "when": "view == pal.worklist && pal.worklist.expansion == expanded",
+          "group": "navigation@9"
+        },
+        {
+          "command": "pal.decisions.expandAll",
+          "when": "view == pal.decisions && pal.decisions.expansion != expanded",
+          "group": "navigation@9"
+        },
+        {
+          "command": "pal.decisions.collapseAll",
+          "when": "view == pal.decisions && pal.decisions.expansion == expanded",
+          "group": "navigation@9"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "pal.worklist.open",
+          "when": "false"
+        },
+        {
+          "command": "pal.worklist.enter",
+          "when": "false"
+        },
+        {
+          "command": "pal.worklist.approve",
+          "when": "false"
+        },
+        {
+          "command": "pal.worklist.runNext",
+          "when": "false"
+        },
+        {
+          "command": "pal.worklist.copyForAgent",
+          "when": "false"
+        },
+        {
+          "command": "pal.worklist.keep",
+          "when": "false"
+        },
+        {
+          "command": "pal.worklist.putBack",
+          "when": "false"
+        },
+        {
+          "command": "pal.worklist.groupByCode",
+          "when": "pal.status == ok && pal.worklist.grouping != code"
+        },
+        {
+          "command": "pal.worklist.groupByRule",
+          "when": "pal.status == ok && pal.worklist.grouping == code"
+        },
+        {
+          "command": "pal.decisions.open",
+          "when": "false"
+        },
+        {
+          "command": "pal.decisions.reveal",
+          "when": "false"
+        },
+        {
+          "command": "pal.decisions.showInWorklist",
+          "when": "false"
+        },
+        {
+          "command": "pal.notes.open",
+          "when": "false"
+        },
+        {
+          "command": "pal.showInDecisions",
+          "when": "pal.status == ok && pal.onRule"
+        },
+        {
+          "command": "pal.decisions.onlyOpen",
+          "when": "pal.status == ok && !pal.decisions.onlyOpen"
+        },
+        {
+          "command": "pal.decisions.showAll",
+          "when": "pal.status == ok && pal.decisions.onlyOpen"
+        },
+        {
+          "command": "pal.decisions.followCursor",
+          "when": "pal.status == ok && !pal.decisions.follow"
+        },
+        {
+          "command": "pal.decisions.wholeProject",
+          "when": "pal.status == ok && pal.decisions.follow"
+        },
+        {
+          "command": "pal.here.open",
+          "when": "false"
+        },
+        {
+          "command": "pal.here.showRow",
+          "when": "false"
+        },
+        {
+          "command": "pal.open",
+          "when": "false"
+        },
+        {
+          "command": "pal.here.pin",
+          "when": "pal.status == ok && !pal.here.pinned"
+        },
+        {
+          "command": "pal.here.unpin",
+          "when": "pal.status == ok && pal.here.pinned"
+        },
+        {
+          "command": "pal.showFlow",
+          "when": "pal.status == ok && resourceScheme == file && editorLangId =~ /^(python|typescript|typescriptreact|javascript|javascriptreact|vue|php)$/"
+        },
+        {
+          "command": "pal.showImpact",
+          "when": "pal.status == ok && resourceScheme == file && editorLangId =~ /^(python|typescript|typescriptreact|javascript|javascriptreact|vue|php)$/"
+        },
+        {
+          "command": "pal.showReopens",
+          "when": "pal.status == ok && pal.onRule"
+        },
+        {
+          "command": "pal.worklist.expandAll",
+          "when": "false"
+        },
+        {
+          "command": "pal.worklist.collapseAll",
+          "when": "false"
+        },
+        {
+          "command": "pal.decisions.expandAll",
+          "when": "false"
+        },
+        {
+          "command": "pal.decisions.collapseAll",
+          "when": "false"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "pal.worklist.keep",
+          "when": "view == pal.worklist && viewItem == pal.humanItem",
+          "group": "inline@1"
+        },
+        {
+          "command": "pal.worklist.putBack",
+          "when": "view == pal.worklist && viewItem == pal.humanItem",
+          "group": "inline@2"
+        },
+        {
+          "command": "pal.worklist.approve",
+          "when": "view == pal.worklist && viewItem == pal.decisionProposal",
+          "group": "inline"
+        },
+        {
+          "command": "pal.worklist.keep",
+          "when": "view == pal.worklist && viewItem =~ /^pal\\.root\\b.*\\.human\\b/",
+          "group": "inline@0"
+        },
+        {
+          "command": "pal.worklist.keep",
+          "when": "view == pal.worklist && viewItem == pal.changedPlace",
+          "group": "inline@0"
+        },
+        {
+          "command": "pal.worklist.runNext",
+          "when": "view == pal.worklist && viewItem =~ /^pal\\.root\\b.*\\.runnable\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "pal.worklist.copyForAgent",
+          "when": "view == pal.worklist && viewItem =~ /^pal\\.root/",
+          "group": "inline@2"
+        },
+        {
+          "command": "pal.worklist.approve",
+          "when": "view == pal.worklist && viewItem =~ /^pal\\.root\\b.*\\.wording\\b/",
+          "group": "actions"
+        },
+        {
+          "command": "pal.showInDecisions",
+          "when": "view == pal.worklist && viewItem =~ /^pal\\.root\\b.*\\.rule\\b/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "pal.showInDecisions",
+          "when": "view == pal.here && viewItem == pal.hereRule",
+          "group": "navigation@1"
+        },
+        {
+          "command": "pal.showInDecisions",
+          "when": "view == pal.notes && viewItem == pal.note.rule",
+          "group": "inline"
+        },
+        {
+          "command": "pal.showInDecisions",
+          "when": "view == pal.notes && viewItem == pal.note.rule",
+          "group": "navigation@1"
+        },
+        {
+          "command": "pal.showReopens",
+          "when": "view == pal.decisions && viewItem == pal.decision",
+          "group": "navigation@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "pal.showInDecisions",
+          "when": "pal.onRule && resourceScheme == file",
+          "group": "navigation@90"
+        },
+        {
+          "command": "pal.showFlow",
+          "when": "pal.status == ok && resourceScheme == file && editorLangId =~ /^(python|typescript|typescriptreact|javascript|javascriptreact|vue|php)$/",
+          "group": "navigation@91"
+        },
+        {
+          "command": "pal.showImpact",
+          "when": "pal.status == ok && resourceScheme == file && editorLangId =~ /^(python|typescript|typescriptreact|javascript|javascriptreact|vue|php)$/",
+          "group": "navigation@92"
+        },
+        {
+          "command": "pal.showReopens",
+          "when": "pal.status == ok && pal.onRule && resourceScheme == file",
+          "group": "navigation@93"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/bundle.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test \"dist/test/unit/**/*.test.js\" && node dist/test/e2e/run.js",
+    "test:unit": "npm run build && node --test \"dist/test/unit/**/*.test.js\"",
+    "package": "npm run build && node scripts/package.mjs"
+  },
+  "dependencies": {
+    "smol-toml": "^1.9.1",
+    "vscode-languageclient": "^11.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/vscode": "~1.100.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.3.2"
+  }
+}

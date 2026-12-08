@@ -1,0 +1,169 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "PAL",
+  "scopeName": "source.pal",
+  "fileTypes": ["pal"],
+  "patterns": [
+    { "include": "#intent" },
+    { "include": "#glossary-head" },
+    { "include": "#glossary-item" },
+    { "include": "#comment" },
+    { "include": "#declaration" },
+    { "include": "#expression" }
+  ],
+  "repository": {
+    "glossary-head": {
+      "comment": "A glossary file's head (pal/_categories.pal, _domains.pal, _entities.pal): [name] at column 1, then = the code symbols, or a title; and its block, every indented line under it. The block's lines are prose: a quote in them (a person's) opens no string.",
+      "begin": "^(\\[)([A-Za-z][A-Za-z0-9_]*)(\\])(?:[ \\t]*(=)([^#]*)|[ \\t]+([^#=\\s][^#]*?))?[ \\t]*(?=#|$)",
+      "while": "^(?=[ \\t]+\\S|[ \\t]*$)",
+      "contentName": "string.unquoted.glossary.text.pal",
+      "patterns": [
+        { "include": "#glossary-item" },
+        { "include": "#text-comment" }
+      ],
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.glossary.begin.pal" },
+        "2": { "name": "entity.name.label.glossary.pal markup.bold.pal" },
+        "3": { "name": "punctuation.definition.glossary.end.pal" },
+        "4": { "name": "keyword.operator.assignment.pal" },
+        "5": { "patterns": [
+          { "match": "@[A-Za-z_][A-Za-z0-9_]*(?:/[A-Za-z_][A-Za-z0-9_]*)*", "name": "entity.name.namespace.source.pal" },
+          { "match": "::", "name": "punctuation.separator.scope.pal" },
+          { "match": "[A-Za-z_][A-Za-z0-9_]*", "name": "entity.name.type.pal" },
+          { "match": ",", "name": "punctuation.separator.glossary.pal" }
+        ] },
+        "6": { "name": "string.unquoted.glossary.title.pal" }
+      }
+    },
+    "glossary-item": {
+      "comment": "A domain's category in pal/_domains.pal: - name on its own line.",
+      "match": "^[ \\t]+(-)[ \\t]+([a-z][a-z0-9_]*)[ \\t]*(?=#|$)",
+      "captures": {
+        "1": { "name": "punctuation.definition.list.glossary.pal" },
+        "2": { "name": "entity.name.label.glossary.pal" }
+      }
+    },
+    "comment": {
+      "match": "(#).*$",
+      "name": "comment.line.number-sign.pal",
+      "captures": { "1": { "name": "punctuation.definition.comment.pal" } }
+    },
+    "intent": {
+      "comment": "An intent and its block: every line indented deeper than the !! line.",
+      "begin": "^([ \\t]*)(!!)[ \\t]*(?:((?:&|::)?[A-Za-z_][A-Za-z0-9_]*(?:(?:::|\\.)[A-Za-z_][A-Za-z0-9_]*)*)[ \\t]+)?(\\[)[ \\t]*([a-z][a-z0-9_]*)(?:(:prove)(\\{[0-9, ]*\\})?)?[ \\t]*(\\])",
+      "beginCaptures": {
+        "2": { "name": "keyword.other.intent.pal" },
+        "3": { "name": "variable.other.target.pal" },
+        "4": { "name": "punctuation.definition.slug.begin.pal" },
+        "5": { "name": "entity.name.label.slug.pal markup.bold.pal" },
+        "6": { "name": "storage.modifier.prove.pal" },
+        "7": { "name": "constant.numeric.count.pal" },
+        "8": { "name": "punctuation.definition.slug.end.pal" }
+      },
+      "while": "^(?=\\1[ \\t]+\\S|[ \\t]*$)",
+      "contentName": "string.unquoted.intent.pal",
+      "patterns": [
+        { "include": "#slots" },
+        { "include": "#reasons" },
+        { "include": "#case" },
+        { "include": "#text-comment" }
+      ]
+    },
+    "slots": {
+      "comment": "A slot after an intent's [slug] (or after another slot): {categories: a, b} or {entities: X, Y}.",
+      "match": "(?<=\\]|\\})[ \\t]*(\\{)[ \\t]*(categories|entities)[ \\t]*(:)([^}]*)(\\})",
+      "captures": {
+        "1": { "name": "punctuation.definition.slot.begin.pal" },
+        "2": { "name": "keyword.other.slot.pal" },
+        "3": { "name": "punctuation.separator.slot.pal" },
+        "4": { "patterns": [
+          { "match": "[A-Za-z][A-Za-z0-9_]*", "name": "entity.name.label.slot.pal" },
+          { "match": ",", "name": "punctuation.separator.slot.pal" }
+        ] },
+        "5": { "name": "punctuation.definition.slot.end.pal" }
+      }
+    },
+    "reasons": {
+      "comment": "A ^^ line: the rules this intent exists because of, by slug.",
+      "match": "(\\^\\^)[ \\t]*(\\[)([^\\]]*)(\\])",
+      "captures": {
+        "1": { "name": "keyword.other.reason.pal" },
+        "2": { "name": "punctuation.definition.reason.begin.pal" },
+        "3": { "patterns": [
+          { "match": "[a-z][a-z0-9_]*", "name": "entity.name.label.reason.pal" },
+          { "match": ",", "name": "punctuation.separator.reason.pal" }
+        ] },
+        "4": { "name": "punctuation.definition.reason.end.pal" }
+      }
+    },
+    "case": {
+      "match": "(\\?\\?)[ \\t]*(\\[)[ \\t]*([a-z][a-z0-9_]*)[ \\t]*(\\])",
+      "captures": {
+        "1": { "name": "keyword.other.proof.pal" },
+        "2": { "name": "punctuation.definition.case.begin.pal" },
+        "3": { "name": "constant.other.case.pal" },
+        "4": { "name": "punctuation.definition.case.end.pal" }
+      }
+    },
+    "text-comment": {
+      "comment": "A trailing comment after intent or case text.",
+      "match": "(?<=\\s)(#).*$",
+      "name": "comment.line.number-sign.pal",
+      "captures": { "1": { "name": "punctuation.definition.comment.pal" } }
+    },
+    "declaration": {
+      "patterns": [
+        {
+          "match": "^[ \\t]*(?:(async)[ \\t]+)?(routine)[ \\t]+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.modifier.async.pal" },
+            "2": { "name": "storage.type.routine.pal" },
+            "3": { "name": "entity.name.function.pal" }
+          }
+        },
+        {
+          "match": "^[ \\t]*(class|data|enum|protocol)[ \\t]+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.$1.pal" },
+            "2": { "name": "entity.name.type.pal" }
+          }
+        },
+        {
+          "match": "^[ \\t]*([A-Za-z_][A-Za-z0-9_]*)(?=[ \\t]*:[^:])",
+          "captures": { "1": { "name": "variable.other.field.pal" } }
+        }
+      ]
+    },
+    "expression": {
+      "patterns": [
+        { "include": "#string" },
+        { "include": "#comment" },
+        { "match": "\\breturn\\b", "name": "keyword.control.return.pal" },
+        { "match": "\\.\\.\\.", "name": "constant.language.omission.pal" },
+        { "match": "\\|", "name": "keyword.operator.pipe.pal" },
+        { "match": "->", "name": "punctuation.separator.return-type.pal" },
+        {
+          "match": "(?<![A-Za-z0-9_)])(&)(?=[A-Za-z_])",
+          "captures": { "1": { "name": "keyword.operator.kind.anchored.pal" } }
+        },
+        {
+          "match": "(?<![A-Za-z0-9_)])(::)(?=[A-Za-z_])",
+          "captures": { "1": { "name": "keyword.operator.kind.shared.pal" } }
+        },
+        { "match": "::", "name": "punctuation.separator.scope.pal" },
+        { "match": "@[A-Za-z_][A-Za-z0-9_]*(?:/[A-Za-z_][A-Za-z0-9_.]*)*", "name": "entity.name.namespace.source.pal" },
+        { "match": "\\bor\\b", "name": "keyword.operator.or.pal" },
+        { "match": "(?<=:)[ \\t]*(\\?)(?![?\\[])", "captures": { "1": { "name": "keyword.operator.runtime-type.pal" } } },
+        { "match": "\\b[0-9]+(?:\\.[0-9]+)?\\b", "name": "constant.numeric.pal" },
+        { "match": "=", "name": "keyword.operator.assignment.pal" }
+      ]
+    },
+    "string": {
+      "comment": "A string ends on its own line: an unpaired quote never colours the lines after it.",
+      "patterns": [
+        { "begin": "\"", "end": "\"|$", "name": "string.quoted.double.pal" },
+        { "begin": "'", "end": "'|$", "name": "string.quoted.single.pal" }
+      ]
+    }
+  }
+}

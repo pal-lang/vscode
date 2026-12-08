@@ -1,0 +1,63 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "scopeName": "pal.markers.injection",
+  "injectionSelector": "L:comment.line",
+  "patterns": [
+    {
+      "comment": "An intent marker; its slots, {categories: a, b} and {entities: X, Y}, follow the slug, owner and target.",
+      "begin": "(/?pal-intent:)[ \\t]*([a-z][a-z0-9_]*)(?:(:prove)(\\{[0-9, ]*\\})?)?",
+      "beginCaptures": {
+        "1": { "name": "keyword.other.marker.intent.pal" },
+        "2": { "name": "entity.name.label.slug.pal markup.bold.pal" },
+        "3": { "name": "storage.modifier.prove.pal" },
+        "4": { "name": "constant.numeric.count.pal" }
+      },
+      "end": "$",
+      "patterns": [{ "include": "#slots" }]
+    },
+    {
+      "match": "(/?pal-anchor:)[ \\t]*([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": {
+        "1": { "name": "keyword.other.marker.anchor.pal" },
+        "2": { "name": "entity.name.tag.anchor.pal" }
+      }
+    },
+    {
+      "match": "(pal-proof:)[ \\t]*([a-z][a-z0-9_]*)(/)([a-z][a-z0-9_]*)",
+      "captures": {
+        "1": { "name": "keyword.other.marker.proof.pal" },
+        "2": { "name": "entity.name.label.slug.pal" },
+        "3": { "name": "punctuation.separator.case.pal" },
+        "4": { "name": "constant.other.case.pal" }
+      }
+    },
+    {
+      "comment": "A note: its [tags], then its slots.",
+      "begin": "(pal-note:)[ \\t]*(\\[)([^\\]]*)(\\])",
+      "beginCaptures": {
+        "1": { "name": "keyword.other.marker.note.pal" },
+        "2": { "name": "punctuation.definition.tag.begin.pal" },
+        "3": { "name": "entity.name.tag.note.pal" },
+        "4": { "name": "punctuation.definition.tag.end.pal" }
+      },
+      "end": "$",
+      "patterns": [{ "include": "#slots" }]
+    }
+  ],
+  "repository": {
+    "slots": {
+      "comment": "A slot of a marker or a note: {categories: a, b} or {entities: X, Y}.",
+      "match": "(\\{)[ \\t]*(categories|entities)[ \\t]*(:)([^}]*)(\\})",
+      "captures": {
+        "1": { "name": "punctuation.definition.slot.begin.pal" },
+        "2": { "name": "keyword.other.slot.pal" },
+        "3": { "name": "punctuation.separator.slot.pal" },
+        "4": { "patterns": [
+          { "match": "[A-Za-z][A-Za-z0-9_]*", "name": "entity.name.label.slot.pal" },
+          { "match": ",", "name": "punctuation.separator.slot.pal" }
+        ] },
+        "5": { "name": "punctuation.definition.slot.end.pal" }
+      }
+    }
+  }
+}
